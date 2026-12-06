@@ -147,7 +147,7 @@
         <div>
           <b>Router helper not installed yet.</b>
           <div>{status.reason}</div>
-          <div style="margin-top:6px">Copy <span class="mono">openwrt/extras/jiotv/untangled.jiotv</span> to <span class="mono">/usr/libexec/rpcd/untangled.jiotv</span> (<span class="mono">chmod +x</span>) and restart <span class="mono">rpcd</span> to manage JioTV directly inside UnTangled.</div>
+          <div style="margin-top:6px">Copy <span class="mono">openwrt/extras/jiotv/phoenixboard.jiotv</span> to <span class="mono">/usr/libexec/rpcd/phoenixboard.jiotv</span> (<span class="mono">chmod +x</span>) and restart <span class="mono">rpcd</span> to manage JioTV directly inside PhoenixBoard.</div>
         </div>
       </div>
       {#if status.portalConfigured}
@@ -268,6 +268,6 @@
   </div>
 
   <details class="adv" style="margin-top:18px"><summary>Advanced details</summary><div class="advb">
-    Backed by <span class="mono">ubus call untangled.jiotv</span>, which invokes <span class="mono">/www-jiotv/cgi-bin/api.sh</span> on the router so all actions work cleanly over HTTP and HTTPS without cross-origin issues. The standalone portal remains available at <span class="mono">:{status.portalPort}</span>, monitored every 5 minutes by <span class="mono">/usr/libexec/jiotv_watchdog.sh</span>.
+    Backed by <span class="mono">ubus call phoenixboard.jiotv</span>, which invokes <span class="mono">/www-jiotv/cgi-bin/api.sh</span> on the router so all actions work cleanly over HTTP and HTTPS without cross-origin issues. The standalone portal remains available at <span class="mono">:{status.portalPort}</span>, monitored every 5 minutes by <span class="mono">/usr/libexec/jiotv_watchdog.sh</span>.
   </div></details>
 {/if}

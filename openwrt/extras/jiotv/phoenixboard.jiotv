@@ -1,6 +1,6 @@
 #!/bin/sh
-# untangled.jiotv — rpcd ubus bridge for JioTV Go & Parent TV Care Portal.
-# Delegates actions to /www-jiotv/cgi-bin/api.sh so UnTangled can manage
+# phoenixboard.jiotv — rpcd ubus bridge for JioTV Go & Parent TV Care Portal.
+# Delegates actions to /www-jiotv/cgi-bin/api.sh so PhoenixBoard can manage
 # JioTV over /ubus (HTTP or HTTPS) without cross-port CORS or mixed-content.
 
 . /usr/share/libubox/jshn.sh

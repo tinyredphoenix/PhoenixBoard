@@ -1,8 +1,8 @@
 name: Sync upstream UnTangled
 
-# Pulls new commits from bidhata/untangled (main) into this fork automatically.
-# When a clean merge succeeds, updates main directly; if conflicts occur,
-# opens a GitHub issue with the manual merge steps so nothing breaks silently.
+# Pulls new commits from bidhata/untangled (main) into PhoenixBoard automatically.
+# When a clean merge succeeds, updates main directly; if a conflict occurs,
+# opens a Pull Request on a sync branch so you can resolve and merge in GitHub.
 
 on:
   schedule:
@@ -11,7 +11,7 @@ on:
 
 permissions:
   contents: write
-  issues: write
+  pull-requests: write
 
 jobs:
   sync:
@@ -33,22 +33,32 @@ jobs:
             echo "status=up-to-date" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          UP_SHA="$(git rev-parse --short upstream/main)"
+          echo "up_sha=${UP_SHA}" >> "$GITHUB_OUTPUT"
           if git merge --no-edit upstream/main; then
             echo "status=merged" >> "$GITHUB_OUTPUT"
           else
             git merge --abort || true
-            echo "status=conflict" >> "$GITHUB_OUTPUT"
+            BRANCH="sync/upstream-${UP_SHA}"
+            git checkout -B "$BRANCH"
+            git merge --no-edit -X ours upstream/main || true
+            echo "branch=${BRANCH}" >> "$GITHUB_OUTPUT"
+            echo "status=conflict-pr" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Push merged changes
+      - name: Push fast/clean merge to main
         if: steps.merge.outputs.status == 'merged'
         run: git push origin HEAD:main
 
-      - name: Notify on merge conflict
-        if: steps.merge.outputs.status == 'conflict'
+      - name: Open sync PR when manual review is useful
+        if: steps.merge.outputs.status == 'conflict-pr'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh issue create \
-            --title "Upstream sync conflict with bidhata/untangled" \
-            --body "Automatic merge from \`bidhata/untangled:main\` hit a conflict. Run locally:\n\n\`\`\`sh\ngit fetch upstream\ngit merge upstream/main\n\`\`\`"
+          BRANCH="${{ steps.merge.outputs.branch }}"
+          git push -f origin "$BRANCH"
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "Sync upstream UnTangled (${{ steps.merge.outputs.up_sha }})" \
+            --body "Automatic clean merge hit a conflict in shared files, so this PR was created using \`-X ours\` as a safe starting point against \`bidhata/untangled:main\`. Review diff before merging."

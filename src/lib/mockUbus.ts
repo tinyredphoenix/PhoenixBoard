@@ -79,9 +79,9 @@ const UPTIME = 6 * 86400 + 4 * 3600 + 23 * 60; // 6d 4h 23m
 // ---- per-object mock responses (return the inner `data`; call() wraps it) --
 function board() {
   return {
-    model: 'UnTangled Demo Router (mock)',
+    model: 'PhoenixBoard Demo Router (mock)',
     board_name: 'generic/demo',
-    hostname: 'untangled-demo',
+    hostname: 'phoenixboard-demo',
     release: { distribution: 'OpenWRT', version: '24.10.0', description: 'OpenWRT 24.10.0 (mock)' }
   };
 }
@@ -162,7 +162,9 @@ function assoclist(ifname: string) {
 
 export function mockListObjects(pattern: string): Record<string, unknown> {
   if (pattern === 'usteer') return { usteer: {} };
-  if (pattern === 'untangled.jiotv') return { 'untangled.jiotv': {} };
+  if (pattern === '*.jiotv' || pattern === 'phoenixboard.jiotv' || pattern === 'untangled.jiotv') {
+    return { 'phoenixboard.jiotv': {} };
+  }
   return {};
 }
 
@@ -212,10 +214,13 @@ export function mockCall(object: string, method: string, params: Record<string, 
       });
       return out;
     }
+    case 'phoenixboard.jiotv.status':
     case 'untangled.jiotv.status':
       return { ok: true, server_up: true, has_tokens: true, needs_relogin: false, updating: false, version: 'v3.10.2', mobile_hint: '9876543210', jiotv_port: '5001', portal_port: '5005' };
+    case 'phoenixboard.jiotv.check_update':
     case 'untangled.jiotv.check_update':
       return { ok: true, current_version: 'v3.10.2', latest_version: 'v3.10.2', update_available: false, asset_size: 14200000 };
+    case 'phoenixboard.jiotv.restart':
     case 'untangled.jiotv.restart':
       return { ok: true, message: 'TV server restarted and is online.' };
     case 'luci-rpc.getHostHints':

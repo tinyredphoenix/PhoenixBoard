@@ -4,6 +4,7 @@
   import { paletteOpen, go, toggleTheme } from '../lib/stores';
   import { nav } from '../lib/nav';
   import { plugins } from '../lib/plugins';
+  import { APP_NAME } from '../lib/brand';
 
   interface Cmd { label: string; icon: string; cat: string; run: () => void; }
 
@@ -63,7 +64,7 @@
     role="presentation"
     on:click={(e) => { if (e.target === e.currentTarget) paletteOpen.set(false); }}
   >
-    <div class="cmdbox" role="dialog" aria-modal="true" aria-label="Search UnTangled">
+    <div class="cmdbox" role="dialog" aria-modal="true" aria-label={`Search ${APP_NAME}`}>
       <div class="cmd-in">
         <Icon name="i-search" />
         <input bind:this={input} bind:value={q} placeholder="Search settings, devices and actions…" spellcheck="false" autocomplete="off" />

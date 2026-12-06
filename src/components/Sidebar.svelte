@@ -3,6 +3,7 @@
   import { nav } from '../lib/nav';
   import { plugins, buildNav } from '../lib/plugins';
   import { route, go } from '../lib/stores';
+  import { APP_NAME, UPSTREAM_NAME, UPSTREAM_AUTHOR, UPSTREAM_EMAIL, UPSTREAM_URL, REPO_URL } from '../lib/brand';
 
   export let open: boolean = false;
   export let onNavigate: () => void = () => {};
@@ -32,8 +33,8 @@
   {/each}
 
   <div class="nav-foot">
-    <div class="ver">UuntangledUsteer {version}-beta</div>
-    <div>Fork of <a href="https://github.com/bidhata/untangled" target="_blank" rel="noopener">UnTangled</a> by <a href="mailto:me@krishnendu.com">Krish Paul</a></div>
-    <a class="gh" href="https://github.com/tinyredphoenix/UuntangledUsteer" target="_blank" rel="noopener"><svg><use href="#i-github" /></svg> GitHub</a>
+    <div class="ver">{APP_NAME} {version}-beta</div>
+    <div>Fork of <a href={UPSTREAM_URL} target="_blank" rel="noopener">{UPSTREAM_NAME}</a> by <a href={`mailto:${UPSTREAM_EMAIL}`}>{UPSTREAM_AUTHOR}</a></div>
+    <a class="gh" href={REPO_URL} target="_blank" rel="noopener"><svg><use href="#i-github" /></svg> GitHub</a>
   </div>
 </nav>

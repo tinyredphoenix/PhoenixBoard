@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { APP_NAME, APP_TAGLINE } from '../lib/brand';
   import Topbar from './Topbar.svelte';
   import Sidebar from './Sidebar.svelte';
   import CommandPalette from './CommandPalette.svelte';
@@ -82,7 +83,7 @@
 <div class="app">
   <div class="brandbar">
     <div class="logo"><svg width="18" height="18" aria-hidden="true"><use href="#i-wifi" /></svg></div>
-    <div class="brand-txt"><b>UnTangled</b><span>Router&nbsp;UI</span></div>
+    <div class="brand-txt"><b>{APP_NAME}</b><span>{APP_TAGLINE}</span></div>
   </div>
 
   <Topbar onMenu={() => (sidebarOpen = !sidebarOpen)} />
@@ -94,7 +95,7 @@
     {:else if activePlugin}
       <PluginHost plugin={activePlugin} />
     {:else}
-      <Placeholder id={$route} title={titles[$route] ?? 'UnTangled'} />
+      <Placeholder id={$route} title={titles[$route] ?? APP_NAME} />
     {/if}
   </main>
 </div>

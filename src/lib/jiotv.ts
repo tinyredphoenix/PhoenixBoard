@@ -1,5 +1,5 @@
 // JioTV Go & Parent TV Care Portal management layer.
-// Talks to the `untangled.jiotv` rpcd ubus object when installed on the router
+// Talks to the `phoenixboard.jiotv` (or legacy `untangled.jiotv`) rpcd ubus object when installed on the router
 // (which wraps /www-jiotv/cgi-bin/api.sh + logread cleanly over /ubus without
 // cross-port CORS or HTTP/HTTPS mixed-content issues), and falls back gracefully
 // to probing uhttpd UCI (`jiotv_portal`) if the rpcd helper is not yet present.
@@ -70,28 +70,29 @@ export async function loadJioTvStatus(): Promise<JioTvStatus> {
     portalPort = parsed.port;
   } catch { /* ignore */ }
 
-  let hasHelper = false;
+  let jioObj: 'phoenixboard.jiotv' | 'untangled.jiotv' | null = null;
   try {
-    const objs = await listObjects('untangled.jiotv');
-    hasHelper = !!objs?.['untangled.jiotv'];
+    const objs = await listObjects('*.jiotv');
+    if (objs?.['phoenixboard.jiotv']) jioObj = 'phoenixboard.jiotv';
+    else if (objs?.['untangled.jiotv']) jioObj = 'untangled.jiotv';
   } catch {
-    hasHelper = false;
+    jioObj = null;
   }
 
-  if (!hasHelper) {
+  if (!jioObj) {
     return {
       ...EMPTY,
       helperInstalled: false,
       portalConfigured,
       portalPort,
       reason: portalConfigured
-        ? 'jiotv_portal is configured in uhttpd, but the untangled.jiotv rpcd helper is not installed on the router yet.'
-        : 'Neither untangled.jiotv nor uhttpd.jiotv_portal was found on this router.'
+        ? 'jiotv_portal is configured in uhttpd, but the phoenixboard.jiotv rpcd helper is not installed on the router yet.'
+        : 'Neither phoenixboard.jiotv nor uhttpd.jiotv_portal was found on this router.'
     };
   }
 
   try {
-    const r = await call<any>('untangled.jiotv', 'status');
+    const r = await call<any>(jioObj, 'status');
     return {
       helperInstalled: true,
       portalConfigured: true,
@@ -111,23 +112,31 @@ export async function loadJioTvStatus(): Promise<JioTvStatus> {
       helperInstalled: true,
       portalConfigured,
       portalPort,
-      reason: `Could not query untangled.jiotv: ${(e as Error).message}`
+      reason: `Could not query ${jioObj}: ${(e as Error).message}`
     };
   }
 }
 
+async function callJio<T = any>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  try {
+    return await call<T>('phoenixboard.jiotv', method, params);
+  } catch {
+    return await call<T>('untangled.jiotv', method, params);
+  }
+}
+
 export async function sendJioOtp(mobile: string): Promise<JioTvActionResult> {
-  const r = await call<any>('untangled.jiotv', 'send_otp', { number: mobile });
+  const r = await callJio<any>('send_otp', { number: mobile });
   return { ok: !!r?.ok, message: String(r?.message || (r?.ok ? 'OTP sent' : 'Failed to send OTP')) };
 }
 
 export async function verifyJioOtp(mobile: string, otp: string): Promise<JioTvActionResult> {
-  const r = await call<any>('untangled.jiotv', 'verify_otp', { number: mobile, otp });
+  const r = await callJio<any>('verify_otp', { number: mobile, otp });
   return { ok: !!r?.ok, message: String(r?.message || (r?.ok ? 'Verified' : 'Invalid OTP')) };
 }
 
 export async function checkJioTvUpdate(): Promise<JioTvUpdateCheck> {
-  const r = await call<any>('untangled.jiotv', 'check_update');
+  const r = await callJio<any>('check_update');
   return {
     ok: r?.ok !== false,
     currentVersion: String(r?.current_version || 'unknown'),
@@ -139,7 +148,7 @@ export async function checkJioTvUpdate(): Promise<JioTvUpdateCheck> {
 }
 
 export async function applyJioTvUpdate(): Promise<JioTvActionResult> {
-  const r = await call<any>('untangled.jiotv', 'apply_update');
+  const r = await callJio<any>('apply_update');
   return {
     ok: !!r?.ok,
     updated: !!r?.updated,
@@ -150,7 +159,7 @@ export async function applyJioTvUpdate(): Promise<JioTvActionResult> {
 }
 
 export async function restartJioTv(): Promise<JioTvActionResult> {
-  const r = await call<any>('untangled.jiotv', 'restart');
+  const r = await callJio<any>('restart');
   return { ok: !!r?.ok, message: String(r?.message || (r?.ok ? 'Restarted' : 'Restart failed')) };
 }
 

@@ -49,12 +49,12 @@
   }
   async function update() {
     if (!upd || !upd.items.length) return;
-    if (!confirm('Update UnTangled now? The page reloads when it finishes; your router settings are not changed.')) return;
+    if (!confirm('Update PhoenixBoard now? The page reloads when it finishes; your router settings are not changed.')) return;
     updState = 'updating'; updError = '';
     try {
       await applyUpdate(upd, (m) => (updStep = m));
       updState = 'done';
-      toast('UnTangled updated — reloading');
+      toast('PhoenixBoard updated — reloading');
       // Load the new version under a fresh URL so the browser cannot answer
       // from its cache of the old page (see 90-untangled for why it would).
       setTimeout(() => location.replace(`${location.pathname}?updated=${Date.now()}${location.hash}`), 1500);
@@ -81,11 +81,11 @@
   </div></div>
 
   <div class="panel" style="margin-bottom:18px">
-    <div class="panel-h"><h2>UnTangled updates</h2><span class="sub">installed {appVersion}</span></div>
+    <div class="panel-h"><h2>PhoenixBoard updates</h2><span class="sub">installed {appVersion}</span></div>
     <div class="panel-b">
       {#if updState === 'idle' || updState === 'checking'}
         <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-          <span class="hint" style="flex:1;min-width:220px">Looks for a newer UnTangled in the package feed. The router needs to be online for this.</span>
+          <span class="hint" style="flex:1;min-width:220px">Looks for a newer PhoenixBoard / UnTangled build in the package feed. The router needs to be online for this.</span>
           <button class="btn primary" on:click={check} disabled={updState === 'checking'}>{updState === 'checking' ? 'Checking…' : 'Check for updates'}</button>
         </div>
       {:else if updState === 'updating'}
@@ -108,7 +108,7 @@
           </div>
         {:else}
           <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-            <span style="flex:1;min-width:220px;font-weight:600;color:var(--good)">UnTangled is up to date.</span>
+            <span style="flex:1;min-width:220px;font-weight:600;color:var(--good)">PhoenixBoard is up to date.</span>
             <button class="btn" on:click={check}>Check again</button>
           </div>
         {/if}

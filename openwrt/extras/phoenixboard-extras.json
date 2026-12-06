@@ -1,9 +1,9 @@
 {
-  "untangled-jiotv": {
-    "description": "UnTangled JioTV management RPC access",
+  "phoenixboard-jiotv": {
+    "description": "PhoenixBoard JioTV management RPC access",
     "read": {
       "ubus": {
-        "untangled.jiotv": [
+        "phoenixboard.jiotv": [
           "status",
           "check_update"
         ]
@@ -11,7 +11,7 @@
     },
     "write": {
       "ubus": {
-        "untangled.jiotv": [
+        "phoenixboard.jiotv": [
           "send_otp",
           "verify_otp",
           "apply_update",
@@ -20,8 +20,8 @@
       }
     }
   },
-  "untangled-usteer": {
-    "description": "UnTangled uSteer multi-AP monitoring and roaming config",
+  "phoenixboard-usteer": {
+    "description": "PhoenixBoard uSteer multi-AP monitoring and roaming config",
     "read": {
       "ubus": {
         "usteer": [

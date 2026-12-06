@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import Icon from '../components/Icon.svelte';
+  import UsteerRoutersStrip from '../components/UsteerRoutersStrip.svelte';
+  import JioTvSummary from '../components/JioTvSummary.svelte';
   import {
     getBoard, getSysInfo, getWan, getClients, formatUptime, isPrivateIp, getPublicIp, wifiDiag,
     bandName, bandStroke, bandClass,
@@ -255,33 +257,7 @@
     </div>
   </div>
 
-  {#if hasMultiRouter}
-    <div class="cardgrid" style="margin-bottom:18px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
-      {#each usteerSnap.routers as r}
-        <button type="button" class="gcard router-card" class:active={routerFilter === r.id} on:click={() => selectRouterNode(r)}>
-          <div class="gc-top">
-            <div>
-              <b>{r.name}</b>
-              <div class="hint mono">{r.ip} · {r.isLocal ? 'Main Router' : 'Remote AP'}</div>
-            </div>
-            <span class="chip">{r.clientCount} devices</span>
-          </div>
-          {#if r.backhaul}
-            <div class="kv" style="padding:5px 0">
-              <span class="l">WDS Link</span>
-              <span class="r">{r.backhaul.signalDbm} dBm · {formatMbps(r.backhaul.txMbps)}</span>
-            </div>
-          {/if}
-          {#each r.radios as rad}
-            <div class="kv" style="padding:5px 0">
-              <span class="l"><span class="bandchip {bandClass[rad.band]}">{bandName[rad.band]}</span> <span class="mono">{rad.ssid || rad.ifname}</span></span>
-              <span class="r">ch {rad.channel || '—'} · {rad.nAssoc} · {rad.load}%</span>
-            </div>
-          {/each}
-        </button>
-      {/each}
-    </div>
-  {/if}
+  <UsteerRoutersStrip routers={usteerSnap.routers} {routerFilter} onSelect={selectRouterNode} />
 
   <div class="grid map-grid">
     <div class="panel">
@@ -528,53 +504,10 @@
     </div>
   </div>
 
-  {#if jio && (jio.helperInstalled || jio.portalConfigured)}
-    <div class="panel" style="margin-top:18px">
-      <div class="panel-h" style="flex-wrap:wrap">
-        <h2>JioTV Management</h2>
-        <span class="chip">{jio.helperInstalled ? (jio.serverUp ? 'Server Online' : 'Server Offline') : 'Portal :'+jio.portalPort}</span>
-        {#if jio.helperInstalled}
-          <span class="chip">{jio.needsRelogin ? 'Needs Jio OTP Login' : 'Session Authenticated'}</span>
-          <span class="chip mono">{jio.version}</span>
-        {/if}
-        <span class="sub">
-          {#if jio.helperInstalled}
-            <button class="btn" style="padding:5px 11px;font-size:12px" on:click={quickCheckJio} disabled={!!jioBusy}>
-              {jioBusy === 'check' ? 'Checking…' : 'Check Update'}
-            </button>
-            <button class="btn" style="padding:5px 11px;font-size:12px" on:click={quickRestartJio} disabled={!!jioBusy}>
-              {jioBusy === 'restart' ? 'Restarting…' : 'Restart TV'}
-            </button>
-          {/if}
-          <button class="btn primary" style="padding:5px 12px;font-size:12px" on:click={() => go('jiotv')}>
-            Open JioTV Manager
-          </button>
-        </span>
-      </div>
-      <div class="panel-b" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div class="hint" style="font-size:12.5px">
-          {#if jio.helperInstalled}
-            JioTV Go stream server on <span class="mono">:{jio.jiotvPort}</span> · Mobile hint: <span class="mono">{jio.mobileHint || 'unset'}</span>
-            {#if jioUpdate}
-              · Latest: <span class="mono">{jioUpdate.latestVersion}</span>{jioUpdate.updateAvailable ? ' (update ready in JioTV Manager)' : ' (up to date)'}
-            {/if}
-          {:else}
-            Portal detected on <span class="mono">:{jio.portalPort}</span>. Install <span class="mono">untangled.jiotv</span> rpcd helper for OTP login, updates, and restart directly inside UnTangled.
-          {/if}
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <a class="btn" style="padding:6px 12px;font-size:12px" href={`http://${routerHost}:${jio.jiotvPort}`} target="_blank" rel="noopener">Player :{jio.jiotvPort}</a>
-          <a class="btn" style="padding:6px 12px;font-size:12px" href={`http://${routerHost}:${jio.portalPort}`} target="_blank" rel="noopener">Portal :{jio.portalPort}</a>
-        </div>
-      </div>
-    </div>
-  {/if}
+  <JioTvSummary {jio} {jioUpdate} {jioBusy} {routerHost} onCheck={quickCheckJio} onRestart={quickRestartJio} />
 {/if}
 
 <style>
-  .router-card { text-align: left; font: inherit; color: inherit; cursor: pointer; transition: .14s; }
-  .router-card:hover { border-color: var(--accent); }
-  .router-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .rfilters { display: flex; gap: 6px; flex-wrap: wrap; }
   .fchip { cursor: pointer; margin: 0; font-size: 11.5px; transition: .12s; }
   .fchip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-deep); font-weight: 700; }

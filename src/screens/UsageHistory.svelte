@@ -92,7 +92,7 @@
     {/if}
   </div>
 
-  <details class="adv" style="max-width:860px"><summary>Advanced details</summary><div class="advb">Internet totals come from <span class="mono">vnstat --json</span> (per-interface, persistent). Per-device figures come from <span class="mono">nlbw -c json</span> (nlbwmon, per-host accounting). Both are read-only; UnTangled stores nothing itself.</div></details>
+  <details class="adv" style="max-width:860px"><summary>Advanced details</summary><div class="advb">Internet totals come from <span class="mono">vnstat --json</span> (per-interface, persistent). Per-device figures come from <span class="mono">nlbw -c json</span> (nlbwmon, per-host accounting). Both are read-only; PhoenixBoard stores nothing itself.</div></details>
 {/if}
 
 <style>

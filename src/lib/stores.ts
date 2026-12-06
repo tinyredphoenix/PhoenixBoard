@@ -5,7 +5,7 @@ export type Theme = 'light' | 'dark';
 
 function readTheme(): Theme {
   try {
-    const t = localStorage.getItem('untangled-theme');
+    const t = localStorage.getItem('phoenixboard-theme') ?? localStorage.getItem('untangled-theme');
     if (t === 'light' || t === 'dark') return t;
   } catch { /* storage may be unavailable */ }
   return 'light';
@@ -14,7 +14,7 @@ function readTheme(): Theme {
 export const theme = writable<Theme>(readTheme());
 theme.subscribe((t) => {
   document.documentElement.setAttribute('data-theme', t);
-  try { localStorage.setItem('untangled-theme', t); } catch { /* ignore */ }
+  try { localStorage.setItem('phoenixboard-theme', t); } catch { /* ignore */ }
 });
 export function toggleTheme() {
   theme.update((t) => (t === 'dark' ? 'light' : 'dark'));

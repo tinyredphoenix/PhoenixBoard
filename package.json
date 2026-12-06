@@ -1,13 +1,13 @@
 {
-  "name": "untangled",
+  "name": "phoenixboard",
   "version": "0.1.19",
   "private": true,
   "type": "module",
-  "description": "UnTangled — a modern web interface for OpenWRT (LuCI alternative)",
+  "description": "PhoenixBoard — OpenWRT multi-router uSteer & JioTV web UI (fork of UnTangled by Krish Paul)",
   "author": "Krish Paul <me@krishnendu.com>",
   "license": "GPL-2.0-or-later",
-  "homepage": "https://github.com/bidhata/untangled",
-  "repository": { "type": "git", "url": "https://github.com/bidhata/untangled" },
+  "homepage": "https://github.com/tinyredphoenix/PhoenixBoard",
+  "repository": { "type": "git", "url": "https://github.com/tinyredphoenix/PhoenixBoard" },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

@@ -49,7 +49,7 @@
   }
   onMount(load);
 
-  // Default page: is "/" UnTangled? Also show an escape hatch to LuCI when it exists.
+  const T = 'PhoenixBoard';
   let home = false;
   let homeBusy = false;
   let hasLuci = false;
@@ -57,7 +57,7 @@
   async function toggleHome(e: Event) {
     const el = e.target as HTMLInputElement;
     homeBusy = true;
-    try { await setDefaultPage(el.checked); home = el.checked; toast(home ? 'UnTangled is now the default page' : 'Default page restored'); }
+    try { await setDefaultPage(el.checked); home = el.checked; toast(home ? `${T} is now the default page` : 'Default page restored'); }
     catch { el.checked = home; toast('Could not change the default page'); }
     finally { homeBusy = false; }
   }
@@ -119,7 +119,7 @@
   <div class="panel" style="max-width:720px;margin-bottom:18px">
     <div class="panel-h"><h2>Default page</h2></div>
     <div class="panel-b">
-      <div class="form-row"><div class="lbl">Open UnTangled at http://router/<Help text="Makes UnTangled the page you land on when you type the router's address. LuCI, if installed, keeps working at /cgi-bin/luci — nothing is removed, and you can switch back any time." /></div>
+      <div class="form-row"><div class="lbl">Open {T} at http://router/<Help text="Makes PhoenixBoard the page you land on when you type the router's address. LuCI, if installed, keeps working at /cgi-bin/luci — nothing is removed, and you can switch back any time." /></div>
         <div class="ctl"><label class="toggle"><input type="checkbox" checked={home} disabled={homeBusy} on:change={toggleHome} /><span class="track"></span><span class="knob"></span></label>
           {#if hasLuci}<a class="hint" href="/cgi-bin/luci" target="_blank" rel="noopener">Open LuCI</a>{/if}</div></div>
     </div>

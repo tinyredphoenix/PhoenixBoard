@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import { login, UbusError } from '../lib/ubus';
   import { session, theme, toggleTheme } from '../lib/stores';
+  import { APP_NAME, APP_TAGLINE } from '../lib/brand';
 
   let username = 'root';
   let password = '';
@@ -38,11 +39,11 @@
       <div class="auth-brand">
         <span class="logo"><Icon name="i-wifi" size={22} /></span>
         <span class="auth-brand-txt">
-          <b>UnTangled</b>
-          <small>Router UI</small>
+          <b>{APP_NAME}</b>
+          <small>{APP_TAGLINE}</small>
         </span>
       </div>
-      <h2>Your router,<br />untangled.</h2>
+      <h2>Your mesh &amp; routers,<br />unified.</h2>
       <p>All the power of your OpenWRT router, in an interface the whole household can use.</p>
       <ul class="auth-points">
         <li><Icon name="i-shield" size={17} /> Signs in with your existing router account</li>

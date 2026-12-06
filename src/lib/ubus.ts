@@ -16,7 +16,7 @@ import { session } from './stores';
 // the user signed in; closing the tab still drops it. Router admin tokens are
 // short-lived server-side anyway (see login timeout below), so sessionStorage
 // is the right scope — not localStorage, which would outlive the tab.
-const SESSION_KEY = 'untangled-session';
+const SESSION_KEY = 'phoenixboard-session';
 
 function loadSession(): string {
   try {
