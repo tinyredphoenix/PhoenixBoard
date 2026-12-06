@@ -30,34 +30,46 @@ case "$1" in
 				done
 				json_close_object
 
-				# Non-local FDB entries from brctl showmacs
+				# Non-local FDB entries from brctl showmacs (avoid pipe subshell!)
 				json_add_array fdb
 				if command -v brctl >/dev/null 2>&1; then
-					brctl showmacs "$BR" 2>/dev/null | awk 'NR>1 && $3=="no" {print $1, toupper($2), $4}' | while read -r pno mac age; do
-						pname=""
-						for pair in $port_map; do
-							case "$pair" in
-								"${pno}:"*) pname="${pair#*:}"; break ;;
-							esac
-						done
-						json_add_object
-						json_add_string mac "$mac"
-						json_add_string port "${pname:-port$pno}"
-						json_add_string age "$age"
-						json_close_object
-					done
+					fdb_data=$(brctl showmacs "$BR" 2>/dev/null | awk 'NR>1 && $3=="no" {print $1, toupper($2), $4}')
+					if [ -n "$fdb_data" ]; then
+						while read -r pno mac age; do
+							[ -n "$mac" ] || continue
+							pname=""
+							for pair in $port_map; do
+								case "$pair" in
+									"${pno}:"*) pname="${pair#*:}"; break ;;
+								esac
+							done
+							json_add_object
+							json_add_string mac "$mac"
+							json_add_string port "${pname:-port$pno}"
+							json_add_string age "$age"
+							json_close_object
+						done <<EOF
+$fdb_data
+EOF
+					fi
 				fi
 				json_close_array
 
-				# Active IPv4 neighbors on br-lan
+				# Active IPv4 neighbors on br-lan (avoid pipe subshell!)
 				json_add_array neigh
-				ip -4 neigh show dev "$BR" 2>/dev/null | awk '/lladdr/ {print $1, toupper($3), $NF}' | while read -r ip mac state; do
-					json_add_object
-					json_add_string ip "$ip"
-					json_add_string mac "$mac"
-					json_add_string state "$state"
-					json_close_object
-				done
+				neigh_data=$(ip -4 neigh show dev "$BR" 2>/dev/null | awk '/lladdr/ {print $1, toupper($3), $NF}')
+				if [ -n "$neigh_data" ]; then
+					while read -r ip mac state; do
+						[ -n "$mac" ] || continue
+						json_add_object
+						json_add_string ip "$ip"
+						json_add_string mac "$mac"
+						json_add_string state "$state"
+						json_close_object
+					done <<EOF
+$neigh_data
+EOF
+				fi
 				json_close_array
 
 				json_dump
