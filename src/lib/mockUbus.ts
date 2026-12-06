@@ -160,6 +160,12 @@ function assoclist(ifname: string) {
   };
 }
 
+export function mockListObjects(pattern: string): Record<string, unknown> {
+  if (pattern === 'usteer') return { usteer: {} };
+  if (pattern === 'untangled.jiotv') return { 'untangled.jiotv': {} };
+  return {};
+}
+
 /** Return the mock `data` for a given ubus object/method, or undefined if we
  *  don't model it (caller then gets an empty object, matching net.ts catches). */
 export function mockCall(object: string, method: string, params: Record<string, unknown>): unknown {
@@ -181,6 +187,37 @@ export function mockCall(object: string, method: string, params: Record<string, 
       return systemInfo();
     case 'network.interface.dump':
       return interfaceDump();
+    case 'network.interface.lan.status':
+      return { up: true, 'ipv4-address': [{ address: '192.168.1.1', mask: 24 }] };
+    case 'usteer.local_info':
+      return {
+        'hostapd.phy0-ap0': { bssid: '28:A9:15:2E:E3:1B', ssid: 'Red Phoenix', freq: 2462, n_assoc: 4, noise: -92, load: 7, roam_events: { source: 0, target: 0 } },
+        'hostapd.phy1-ap0': { bssid: '28:A9:15:2E:E3:1C', ssid: 'Vermillion Phoenix', freq: 5180, n_assoc: 5, noise: -92, load: 7, roam_events: { source: 1, target: 2 } }
+      };
+    case 'usteer.remote_hosts':
+      return { '192.168.1.2': { id: -97024932 }, '192.168.1.3': { id: 2028738158 } };
+    case 'usteer.remote_info':
+      return {
+        '192.168.1.2#hostapd.phy0-ap0': { bssid: 'B8:3B:AB:54:14:ED', ssid: 'Red Phoenix', freq: 2437, n_assoc: 5, noise: -92, load: 8, roam_events: { source: 19, target: 19 } },
+        '192.168.1.2#hostapd.phy1-ap0': { bssid: 'B8:3B:AB:54:14:EE', ssid: 'Vermillion Phoenix', freq: 5180, n_assoc: 4, noise: -91, load: 7, roam_events: { source: 0, target: 1 } },
+        '192.168.1.3#hostapd.phy0-ap0': { bssid: '98:87:4C:50:92:24', ssid: 'Red Phoenix', freq: 2412, n_assoc: 4, noise: -108, load: 17, roam_events: { source: 0, target: 0 } },
+        '192.168.1.3#hostapd.phy1-ap0': { bssid: '98:87:4C:50:92:25', ssid: 'Vermillion Phoenix', freq: 5180, n_assoc: 3, noise: -107, load: 10, roam_events: { source: 0, target: 0 } }
+      };
+    case 'usteer.get_clients': {
+      const out: Record<string, Record<string, { connected: boolean; signal: number }>> = {};
+      DEVICES.filter((d) => d.band !== 'wired').forEach((d, idx) => {
+        const node = idx % 3 === 0 ? '' : idx % 3 === 1 ? '192.168.1.2#' : '192.168.1.3#';
+        const ap = d.band === '5' ? 'hostapd.phy1-ap0' : 'hostapd.phy0-ap0';
+        out[d.mac] = { [`${node}${ap}`]: { connected: true, signal: d.dbm ?? -60 } };
+      });
+      return out;
+    }
+    case 'untangled.jiotv.status':
+      return { ok: true, server_up: true, has_tokens: true, needs_relogin: false, updating: false, version: 'v3.10.2', mobile_hint: '9876543210', jiotv_port: '5001', portal_port: '5005' };
+    case 'untangled.jiotv.check_update':
+      return { ok: true, current_version: 'v3.10.2', latest_version: 'v3.10.2', update_available: false, asset_size: 14200000 };
+    case 'untangled.jiotv.restart':
+      return { ok: true, message: 'TV server restarted and is online.' };
     case 'luci-rpc.getHostHints':
       return hostHints();
     case 'luci-rpc.getDHCPLeases':

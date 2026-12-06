@@ -9,6 +9,8 @@
   import UsageHistory from '../screens/UsageHistory.svelte';
   import SystemLog from '../screens/SystemLog.svelte';
   import Wireless from '../screens/Wireless.svelte';
+  import Usteer from '../screens/Usteer.svelte';
+  import JioTv from '../screens/JioTv.svelte';
   import GuestNetwork from '../screens/GuestNetwork.svelte';
   import Firewall from '../screens/Firewall.svelte';
   import Dmz from '../screens/Dmz.svelte';
@@ -45,10 +47,12 @@
   const screens: Record<string, any> = {
     map: NetworkMap,
     devices: Devices,
+    jiotv: JioTv,
     traffic: TrafficMonitor,
     usage: UsageHistory,
     log: SystemLog,
     wireless: Wireless,
+    usteer: Usteer,
     guest: GuestNetwork,
     firewall: Firewall,
     dmz: Dmz,

@@ -8,7 +8,7 @@ const NULL_SESSION = '00000000000000000000000000000000';
 
 // Dev-only mock backend (tree-shaken from production builds). When enabled,
 // every call() is served from in-memory fixtures instead of POST /ubus.
-import { MOCK_ENABLED, mockCall } from './mockUbus';
+import { MOCK_ENABLED, mockCall, mockListObjects } from './mockUbus';
 import { session } from './stores';
 
 // The ubus session token. Persisted to sessionStorage so an in-tab reload or
@@ -137,7 +137,7 @@ async function denied(err: UbusError, object: string): Promise<UbusError> {
 
 /** `ubus list <pattern>` over JSON-RPC: object name -> its methods (only those the session may call). */
 export async function listObjects(pattern: string): Promise<Record<string, unknown>> {
-  if (MOCK_ENABLED) return {};
+  if (MOCK_ENABLED) return mockListObjects(pattern);
   const res = await fetch(UBUS_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

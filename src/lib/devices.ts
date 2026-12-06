@@ -3,7 +3,8 @@
 // stock router. WoL uses file.exec and needs the `etherwake` package; it fails
 // gracefully (a toast) when that isn't installed.
 import { call, uciGet, uciAdd, uciSet, uciDelete, uciApply, firewallApply } from './ubus';
-import { getClients, type Client, type Band, type DeviceKind } from './net';
+import { getBoard, getClients, type Client, type Band, type DeviceKind } from './net';
+import { loadUsteerSnapshot, enrichClientsWithUsteer } from './usteer';
 
 const BLOCK_PREFIX = 'Block:';
 
@@ -14,6 +15,10 @@ export interface DeviceRow {
   online: boolean;
   band: Band;
   signal: number;
+  signalDbm: number | null;
+  txMbps: number | null;
+  rxMbps: number | null;
+  routerName: string;
   kind: DeviceKind;
   reservedIp: string | null;   // fixed IP, if a dhcp host entry exists
   reserveId: string | null;    // dhcp section id
@@ -56,17 +61,27 @@ async function loadBlocks(): Promise<{ id: string; mac: string; enabled: boolean
 /** Merge live clients with reservations and block rules (so offline but
  *  reserved/blocked devices still appear and can be managed/woken). */
 export async function loadDevices(): Promise<DeviceRow[]> {
-  const [clients, reservations, blocks] = await Promise.all([
+  const [board, rawClients, reservations, blocks] = await Promise.all([
+    getBoard().catch(() => null),
     getClients().catch(() => [] as Client[]),
     loadReservations().catch(() => []),
     loadBlocks().catch(() => [])
   ]);
 
+  const hintNames = Object.fromEntries(
+    rawClients.filter((c) => c.ip && c.name !== c.ip).map((c) => [c.ip, c.name])
+  );
+  const snap = await loadUsteerSnapshot(board, hintNames).catch(() => null);
+  const clients = snap ? enrichClientsWithUsteer(rawClients, snap) : rawClients;
+
   const byMac = new Map<string, DeviceRow>();
   for (const c of clients) {
     byMac.set(c.mac, {
       mac: c.mac, name: c.name, ip: c.ip, online: true,
-      band: c.band, signal: c.signal, kind: c.kind,
+      band: c.band, signal: c.signal, signalDbm: c.signalDbm ?? null,
+      txMbps: c.txMbps ?? null, rxMbps: c.rxMbps ?? null,
+      routerName: c.routerName || '',
+      kind: c.kind,
       reservedIp: null, reserveId: null, draftIp: c.ip, blocked: false, blockId: null
     });
   }
@@ -74,7 +89,9 @@ export async function loadDevices(): Promise<DeviceRow[]> {
     let row = byMac.get(mac);
     if (!row) {
       row = {
-        mac, name: mac, ip: '', online: false, band: '?', signal: 0, kind: 'd-generic',
+        mac, name: mac, ip: '', online: false, band: '?', signal: 0,
+        signalDbm: null, txMbps: null, rxMbps: null, routerName: '',
+        kind: 'd-generic',
         reservedIp: null, reserveId: null, draftIp: '', blocked: false, blockId: null
       };
       byMac.set(mac, row);

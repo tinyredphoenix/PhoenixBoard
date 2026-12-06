@@ -14,9 +14,39 @@ export interface WanStatus {
   up: boolean; proto: string; device: string;
   ipv4: string | null; gateway: string | null; dns: string[]; uptimeSec: number;
 }
+export interface HeardBy {
+  routerId: string;
+  routerName: string;
+  band: Band;
+  ssid: string;
+  signalDbm: number;
+  connected: boolean;
+}
 export interface Client {
   id: string; name: string; mac: string; ip: string;
   kind: DeviceKind; band: Band; signal: number;
+  signalDbm?: number | null;
+  txMbps?: number | null;
+  rxMbps?: number | null;
+  rxBytes?: number | null;
+  txBytes?: number | null;
+  connectedSec?: number | null;
+  routerId?: string;
+  routerName?: string;
+  ssid?: string;
+  heardBy?: HeardBy[];
+  isRouterNode?: boolean;
+}
+export interface WdsStation {
+  mac: string;
+  ifname: string;
+  band: Band;
+  signalDbm: number;
+  txMbps: number | null;
+  rxMbps: number | null;
+  rxBytes: number | null;
+  txBytes: number | null;
+  connectedSec: number | null;
 }
 
 const num = (x: unknown): number => (typeof x === 'number' ? x : 0);
@@ -163,6 +193,8 @@ function dbmToBars(dbm: number): number {
 export let wifiDiag = '';
 /** True when the last lookup found no Wi-Fi radios at all (wired-only router) — not a fault. */
 export let wifiAbsent = false;
+/** WDS (4addr) backhaul stations observed on local AP interfaces during the last lookup. */
+export let lastWdsStations: WdsStation[] = [];
 
 /**
  * Per-radio runtime state: `network.wireless status`, or the same object from
@@ -200,11 +232,25 @@ function bandFromFreq(mhz: number): Band {
 //   2. iwinfo assoclist — needs rpcd-mod-iwinfo (untangled-full only).
 // Interface names come from `network.wireless status`; if that fails we fall
 // back to listing the hostapd.* ubus objects directly.
+type AssocEntry = {
+  band: Band;
+  signal: number;
+  signalDbm: number | null;
+  txMbps: number | null;
+  rxMbps: number | null;
+  rxBytes: number | null;
+  txBytes: number | null;
+  connectedSec: number | null;
+};
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
 async function getWirelessAssoc(): Promise<{
-  map: Record<string, { band: Band; signal: number }>;
+  map: Record<string, AssocEntry>;
   ok: boolean;
 }> {
-  const map: Record<string, { band: Band; signal: number }> = {};
+  const map: Record<string, AssocEntry> = {};
+  const wdsList: WdsStation[] = [];
   const ifaces: { ifname: string; band: Band }[] = [];
   const problems: string[] = [];
 
@@ -226,7 +272,7 @@ async function getWirelessAssoc(): Promise<{
     }
     // Radios present but no access point configured (e.g. a wireless bridge):
     // no device can be a Wi-Fi client of this router, and that is not a fault.
-    if (!wifiAbsent && aps === 0) { wifiDiag = ''; return { map, ok: true }; }
+    if (!wifiAbsent && aps === 0) { wifiDiag = ''; lastWdsStations = []; return { map, ok: true }; }
     if (!ifaces.length) problems.push('network.wireless reported no radio interfaces');
   } catch (e) {
     problems.push(`network.wireless status: ${(e as Error).message}`);
@@ -243,30 +289,89 @@ async function getWirelessAssoc(): Promise<{
 
   let answered = 0;
   await Promise.all(ifaces.map(async ({ ifname, band }) => {
+    let ifaceBand = band;
+    let hostapdOk = false;
+    const wdsMacs = new Set<string>();
+
     try {
       const r = await call<any>('hostapd.' + ifname, 'get_clients');
       if (!r || typeof r.clients !== 'object') throw new Error('no clients field');
-      const b: Band = band !== '?' ? band : bandFromFreq(num(r?.freq));
-      for (const [mac, c] of Object.entries<any>(r?.clients ?? {})) {
+      ifaceBand = band !== '?' ? band : bandFromFreq(num(r?.freq));
+      for (const [rawMac, c] of Object.entries<any>(r?.clients ?? {})) {
         if (c?.assoc === false) continue;
-        map[mac.toUpperCase()] = { band: b, signal: c?.signal != null ? dbmToBars(num(c.signal)) : 3 };
+        const mac = rawMac.toUpperCase();
+        const signalDbm = typeof c?.signal === 'number' ? c.signal : null;
+        const txMbps = typeof c?.rate?.tx === 'number' && c.rate.tx > 0 ? round1(c.rate.tx / 100_000) : null;
+        const rxMbps = typeof c?.rate?.rx === 'number' && c.rate.rx > 0 ? round1(c.rate.rx / 100_000) : null;
+        const rxBytes = typeof c?.bytes?.rx === 'number' ? c.bytes.rx : null;
+        const txBytes = typeof c?.bytes?.tx === 'number' ? c.bytes.tx : null;
+        if (c?.wds) {
+          wdsMacs.add(mac);
+          wdsList.push({
+            mac, ifname, band: ifaceBand,
+            signalDbm: signalDbm ?? 0,
+            txMbps, rxMbps, rxBytes, txBytes,
+            connectedSec: null
+          });
+          continue;
+        }
+        map[mac] = {
+          band: ifaceBand,
+          signal: signalDbm != null ? dbmToBars(signalDbm) : 3,
+          signalDbm, txMbps, rxMbps, rxBytes, txBytes, connectedSec: null
+        };
       }
       answered++;
-      return;
+      hostapdOk = true;
     } catch (e) {
       problems.push(`hostapd.${ifname}: ${(e as Error).message}`);
     }
+
+    // Best-effort iwinfo enrichment (provides connected_time and higher-accuracy
+    // PHY rates on builds with rpcd-mod-iwinfo, or primary fallback if hostapd failed).
     try {
       const al = await call<any>('iwinfo', 'assoclist', { device: ifname });
       for (const r of al?.results ?? []) {
-        if (r?.mac) map[String(r.mac).toUpperCase()] = { band, signal: dbmToBars(num(r.signal)) };
+        if (!r?.mac) continue;
+        const mac = String(r.mac).toUpperCase();
+        const signalDbm = typeof r.signal === 'number' ? r.signal : null;
+        const txMbps = typeof r?.tx?.rate === 'number' && r.tx.rate > 0 ? round1(r.tx.rate / 1000) : null;
+        const rxMbps = typeof r?.rx?.rate === 'number' && r.rx.rate > 0 ? round1(r.rx.rate / 1000) : null;
+        const rxBytes = typeof r?.rx?.bytes === 'number' ? r.rx.bytes : null;
+        const txBytes = typeof r?.tx?.bytes === 'number' ? r.tx.bytes : null;
+        const connectedSec = typeof r?.connected_time === 'number' ? r.connected_time : null;
+
+        if (wdsMacs.has(mac)) {
+          const w = wdsList.find((x) => x.mac === mac && x.ifname === ifname);
+          if (w) {
+            if (signalDbm != null) w.signalDbm = signalDbm;
+            if (txMbps != null) w.txMbps = txMbps;
+            if (rxMbps != null) w.rxMbps = rxMbps;
+            if (rxBytes != null) w.rxBytes = rxBytes;
+            if (txBytes != null) w.txBytes = txBytes;
+            if (connectedSec != null) w.connectedSec = connectedSec;
+          }
+          continue;
+        }
+        const prev = map[mac];
+        map[mac] = {
+          band: prev?.band ?? ifaceBand,
+          signal: signalDbm != null ? dbmToBars(signalDbm) : (prev?.signal ?? 3),
+          signalDbm: signalDbm ?? prev?.signalDbm ?? null,
+          txMbps: txMbps ?? prev?.txMbps ?? null,
+          rxMbps: rxMbps ?? prev?.rxMbps ?? null,
+          rxBytes: rxBytes ?? prev?.rxBytes ?? null,
+          txBytes: txBytes ?? prev?.txBytes ?? null,
+          connectedSec: connectedSec ?? prev?.connectedSec ?? null
+        };
       }
-      answered++;
+      if (!hostapdOk) answered++;
     } catch (e) {
-      problems.push(`iwinfo assoclist ${ifname}: ${(e as Error).message}`);
+      if (!hostapdOk) problems.push(`iwinfo assoclist ${ifname}: ${(e as Error).message}`);
     }
   }));
 
+  lastWdsStations = wdsList;
   const ok = answered > 0;
   wifiDiag = ok ? '' : (problems[0] ?? 'no wireless interfaces found');
   return { map, ok };
@@ -279,7 +384,7 @@ export async function getClients(): Promise<Client[]> {
     call<any>('luci-rpc', 'getHostHints').catch(() => ({})),
     call<any>('luci-rpc', 'getDHCPLeases').catch(() => ({ dhcp_leases: [] })),
     getWirelessAssoc().catch(
-      () => ({ map: {} as Record<string, { band: Band; signal: number }>, ok: false })
+      () => ({ map: {} as Record<string, AssocEntry>, ok: false })
     )
   ]);
   const assoc = wifi.map;
@@ -316,7 +421,19 @@ export async function getClients(): Promise<Client[]> {
     // if it didn't, we genuinely don't know, so report Unknown.
     const band: Band = a ? a.band : wifiOk ? 'wired' : '?';
     const signal = a ? a.signal : band === 'wired' ? 4 : 0;
-    out.push({ ...c, name, kind: guessKind(name), band, signal });
+    out.push({
+      ...c,
+      name,
+      kind: guessKind(name),
+      band,
+      signal,
+      signalDbm: a?.signalDbm ?? null,
+      txMbps: a?.txMbps ?? null,
+      rxMbps: a?.rxMbps ?? null,
+      rxBytes: a?.rxBytes ?? null,
+      txBytes: a?.txBytes ?? null,
+      connectedSec: a?.connectedSec ?? null
+    });
   }
   return out.filter((c) => c.ip).sort((a, b) => a.name.localeCompare(b.name));
 }

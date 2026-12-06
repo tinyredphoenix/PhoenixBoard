@@ -3,6 +3,7 @@
   import Help from '../components/Help.svelte';
   import Icon from '../components/Icon.svelte';
   import { bandName, bandClass } from '../lib/net';
+  import { formatMbps } from '../lib/usteer';
   import {
     loadDevices, reserveIp, removeReservation, renameDevice, setBlocked, wake, type DeviceRow
   } from '../lib/devices';
@@ -114,8 +115,13 @@
               </td>
               <td>
                 {#if r.online}
-                  <span class="bandchip {bandClass[r.band]}">{bandName[r.band]}</span>
-                  <div class="hint mono" style="margin-top:3px">{r.ip}</div>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                    <span class="bandchip {bandClass[r.band]}">{bandName[r.band]}</span>
+                    {#if r.routerName}<span class="chip" style="margin:0;font-size:10.5px">{r.routerName}</span>{/if}
+                  </div>
+                  <div class="hint mono" style="margin-top:3px">
+                    {r.ip}{r.signalDbm != null ? ` · ${r.signalDbm} dBm` : ''}{r.txMbps != null ? ` · ${formatMbps(r.txMbps)}` : ''}
+                  </div>
                 {:else}
                   <span class="hint">—</span>
                 {/if}

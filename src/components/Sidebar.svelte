@@ -32,8 +32,8 @@
   {/each}
 
   <div class="nav-foot">
-    <div class="ver">UnTangled {version}-beta</div>
-    <div>by <a href="mailto:me@krishnendu.com">Krish Paul</a></div>
-    <a class="gh" href="https://github.com/bidhata/untangled" target="_blank" rel="noopener"><svg><use href="#i-github" /></svg> GitHub</a>
+    <div class="ver">UuntangledUsteer {version}-beta</div>
+    <div>Fork of <a href="https://github.com/bidhata/untangled" target="_blank" rel="noopener">UnTangled</a> by <a href="mailto:me@krishnendu.com">Krish Paul</a></div>
+    <a class="gh" href="https://github.com/tinyredphoenix/UuntangledUsteer" target="_blank" rel="noopener"><svg><use href="#i-github" /></svg> GitHub</a>
   </div>
 </nav>

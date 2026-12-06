@@ -1,0 +1,46 @@
+{
+  "untangled-jiotv": {
+    "description": "UnTangled JioTV management RPC access",
+    "read": {
+      "ubus": {
+        "untangled.jiotv": [
+          "status",
+          "check_update"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "untangled.jiotv": [
+          "send_otp",
+          "verify_otp",
+          "apply_update",
+          "restart"
+        ]
+      }
+    }
+  },
+  "untangled-usteer": {
+    "description": "UnTangled uSteer multi-AP monitoring and roaming config",
+    "read": {
+      "ubus": {
+        "usteer": [
+          "local_info",
+          "remote_info",
+          "remote_hosts",
+          "get_clients",
+          "get_client_info",
+          "get_config"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "usteer": [
+          "set_config",
+          "update_config"
+        ]
+      }
+    }
+  }
+}

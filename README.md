@@ -1,3 +1,13 @@
+> **Fork Notice & Credits:** **UuntangledUsteer** is a fork of [UnTangled](https://github.com/bidhata/untangled) by **Krish Paul** (<me@krishnendu.com>), licensed **GPL-2.0-or-later**.
+>
+> Added in this fork:
+> - Unified multi-router **Network Map** & **Devices** integration via OpenWrt `usteer` (`local_info`, `remote_info`, `remote_hosts`, `get_clients`) + WDS (`4addr`) backhaul link metrics + per-device router assignment, signal (dBm), PHY rate, and neighbor visibility.
+> - **uSteer Roaming** screen (`#usteer`) for live multi-AP radio/load monitoring and threshold tuning.
+> - **JioTV Management** section & screen (`#jiotv`) backed by `openwrt/extras/jiotv/untangled.jiotv` (status, OTP login, updates, restart, and syslog).
+> - Automated upstream sync workflow (`.github/workflows/sync-upstream.yml`) to pull updates from `bidhata/untangled`.
+>
+> Quick deploy to a router: `npm install && npm run build && ROUTER=192.168.1.1 ./scripts/deploy-router.sh`
+
 <div align="center">
 
 <a href="https://bidhata.github.io/untangled/"><picture><source media="(prefers-color-scheme: dark)" srcset="site/logo-dark.svg"><img src="site/logo.svg" alt="UnTangled" width="420"></picture></a>
