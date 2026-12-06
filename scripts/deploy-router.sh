@@ -1,5 +1,6 @@
 #!/bin/sh
 # Deploy built dist/ static UI + optional rpcd helpers to an OpenWrt router.
+# Uses plain ssh/tar pipes so it works on OpenWrt Dropbear without sftp-server.
 # Usage: ROUTER=192.168.1.1 ./scripts/deploy-router.sh
 
 set -eu
@@ -12,14 +13,20 @@ if [ ! -d "$ROOT_DIR/dist" ]; then
   exit 1
 fi
 
-echo "Deploying static UI to root@${ROUTER}:/www/untangled/ ..."
-ssh "root@${ROUTER}" "mkdir -p /www/untangled /usr/libexec/rpcd /usr/share/rpcd/acl.d"
-tar -C "$ROOT_DIR/dist" -cf - . | ssh "root@${ROUTER}" "tar -C /www/untangled -xf - && touch /www/untangled/index.html"
+echo "Deploying PhoenixBoard static UI to root@${ROUTER}:/www/phoenixboard/ ..."
+ssh "root@${ROUTER}" "mkdir -p /www/phoenixboard /usr/libexec/rpcd /usr/share/rpcd/acl.d && rm -rf /www/phoenixboard/assets"
+tar -C "$ROOT_DIR/dist" -cf - . | ssh "root@${ROUTER}" "tar -C /www/phoenixboard -xf - && touch /www/phoenixboard/index.html"
 
-echo "Installing rpcd helpers & ACLs (untangled core ACL, phoenixboard.jiotv, usteer ACL)..."
-scp "$ROOT_DIR/openwrt/files/usr/share/rpcd/acl.d/untangled.json" "root@${ROUTER}:/usr/share/rpcd/acl.d/untangled.json"
-scp "$ROOT_DIR/openwrt/extras/phoenixboard-extras.json" "root@${ROUTER}:/usr/share/rpcd/acl.d/phoenixboard-extras.json"
-scp "$ROOT_DIR/openwrt/extras/jiotv/phoenixboard.jiotv" "root@${ROUTER}:/usr/libexec/rpcd/phoenixboard.jiotv"
-ssh "root@${ROUTER}" "chmod +x /usr/libexec/rpcd/phoenixboard.jiotv && uci -q set uhttpd.main.ubus_prefix='/ubus' && uci -q commit uhttpd && /etc/init.d/rpcd restart && /etc/init.d/uhttpd reload"
+echo "Installing default-page redirect helper (/www/untangled-home.html -> /phoenixboard/)..."
+ssh "root@${ROUTER}" "cat > /www/untangled-home.html" <<'EOF'
+<!doctype html><meta http-equiv="refresh" content="0; url=/phoenixboard/"><a href="/phoenixboard/">PhoenixBoard</a>
+EOF
 
-echo "Done! Open http://${ROUTER}/untangled/"
+echo "Installing rpcd helpers & ACLs (untangled.json, phoenixboard-extras.json, phoenixboard.jiotv)..."
+ssh "root@${ROUTER}" "cat > /usr/share/rpcd/acl.d/untangled.json" < "$ROOT_DIR/openwrt/files/usr/share/rpcd/acl.d/untangled.json"
+ssh "root@${ROUTER}" "cat > /usr/share/rpcd/acl.d/phoenixboard-extras.json" < "$ROOT_DIR/openwrt/extras/phoenixboard-extras.json"
+ssh "root@${ROUTER}" "cat > /usr/libexec/rpcd/phoenixboard.jiotv && chmod +x /usr/libexec/rpcd/phoenixboard.jiotv" < "$ROOT_DIR/openwrt/extras/jiotv/phoenixboard.jiotv"
+
+ssh "root@${ROUTER}" "uci -q set uhttpd.main.ubus_prefix='/ubus' && uci -q commit uhttpd && /etc/init.d/rpcd restart && /etc/init.d/uhttpd reload"
+
+echo "Done! Open http://${ROUTER}/phoenixboard/ (or https://${ROUTER}/phoenixboard/)"
