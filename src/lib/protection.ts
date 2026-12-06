@@ -16,6 +16,7 @@ export interface Feature {
 }
 
 const DEFS: Omit<Feature, 'installed' | 'enabled'>[] = [
+  { id: 'adblock-fast', label: 'Ad & Tracker Blocking (adblock-fast)', desc: 'DNS-level ad and tracker blocking across all devices via dnsmasq.', pkg: 'adblock-fast', config: 'adblock-fast', section: 'config', option: 'enabled' },
   { id: 'adblock', label: 'Block ads & trackers', desc: 'Removes most ads and hidden trackers for every device.', pkg: 'adblock', config: 'adblock', section: 'global', option: 'adb_enabled' },
   { id: 'banip', label: 'Block dangerous sites', desc: 'Blocks known malicious and abuse IPs using threat feeds.', pkg: 'banip', config: 'banip', section: 'global', option: 'ban_enabled' }
 ];
@@ -66,4 +67,7 @@ async function loadAdGuard(): Promise<Feature> {
 export async function setFeature(f: Feature, on: boolean): Promise<void> {
   await uciSet(f.config, f.section, { [f.option]: on ? '1' : '0' });
   await uciApply();
+  if (f.id === 'adblock-fast') {
+    await call('file', 'exec', { command: '/etc/init.d/adblock-fast', params: ['restart'] }).catch(() => {});
+  }
 }

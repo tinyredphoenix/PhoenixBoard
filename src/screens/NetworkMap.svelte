@@ -12,6 +12,7 @@
     loadUsteerSnapshot, enrichClientsWithUsteer, formatBytes, formatMbps,
     type UsteerSnapshot, type RouterNode
   } from '../lib/usteer';
+  import { loadDevices, renameDevice } from '../lib/devices';
   import {
     loadJioTvStatus, restartJioTv, checkJioTvUpdate,
     type JioTvStatus, type JioTvUpdateCheck
@@ -33,6 +34,10 @@
   let diag = '';
   let selected: string = 'router'; // 'router' | 'internet' | `node:<id>` | client id
   let routerFilter: string = 'all'; // 'all' | 'local' | '<remote-ip>'
+  let showOffline = false;
+  let renaming = false;
+  let draftName = '';
+  let renameBusy = false;
   let expandedBand: Band | null = null;
   let query = '';
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -110,12 +115,33 @@
     }
   }
 
+  async function saveClientName(c: Client) {
+    renameBusy = true;
+    try {
+      const devs = await loadDevices();
+      const existing = devs.find((d) => d.mac === c.mac);
+      await renameDevice(c.mac, draftName, existing?.reserveId ?? null);
+      renaming = false;
+      toast('Device renamed');
+      await refreshData(false);
+    } catch {
+      toast('Could not rename device');
+    } finally {
+      renameBusy = false;
+    }
+  }
+
   // ---- topology & device lists ----
-  $: endClients = clients.filter((c) => !c.isRouterNode);
+  $: offlineClients = clients.filter((c) => !c.isRouterNode && c.online === false);
+  $: endClients = clients.filter((c) => !c.isRouterNode && c.online !== false);
+  $: visiblePool = showOffline ? clients.filter((c) => !c.isRouterNode) : endClients;
   $: remoteRouters = usteerSnap.routers.filter((r) => !r.isLocal);
   $: hasMultiRouter = remoteRouters.length > 0;
 
   $: scopedClients = routerFilter === 'all'
+    ? visiblePool
+    : visiblePool.filter((c) => c.routerId === routerFilter);
+  $: mapClients = routerFilter === 'all'
     ? endClients
     : endClients.filter((c) => c.routerId === routerFilter);
 
@@ -129,10 +155,10 @@
   $: HUB_Y = hasMultiRouter ? 436 : 360;
 
   $: groups = BAND_ORDER
-    .map((band) => ({ band, items: scopedClients.filter((c) => c.band === band) }))
+    .map((band) => ({ band, items: mapClients.filter((c) => c.band === band) }))
     .filter((g) => g.items.length > 0);
 
-  $: expandedItems = expandedBand ? scopedClients.filter((c) => c.band === expandedBand) : [];
+  $: expandedItems = expandedBand ? mapClients.filter((c) => c.band === expandedBand) : [];
   $: expandedRows = Math.ceil(expandedItems.length / DEV_PER_ROW) || 0;
   $: baseH = hasMultiRouter ? 540 : 470;
   $: svgH = baseH + (expandedBand ? 100 + Math.max(0, expandedRows - 1) * ROW_GAP : 0);
@@ -380,9 +406,26 @@
           <div class="kv"><span class="l">Uptime</span><span class="r">{formatUptime(wan?.uptimeSec ?? 0)}</span></div>
         {:else if selectedClient()}
           {@const c = selectedClient()}
-          <div class="big"><div class="devicon"><Icon name={c!.kind} size={24} /></div><div><b>{c!.name}</b><div class="m mono">{c!.mac}</div></div></div>
+          <div class="big">
+            <div class="devicon"><Icon name={c!.kind} size={24} /></div>
+            <div style="flex:1;min-width:0">
+              {#if renaming}
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                  <input type="text" bind:value={draftName} placeholder="Device name" style="padding:5px 8px;font-size:13px;min-width:130px;flex:1" />
+                  <button class="btn sm" on:click={() => saveClientName(c!)} disabled={renameBusy}>Save</button>
+                  <button class="btn sm" on:click={() => (renaming = false)} disabled={renameBusy}>✕</button>
+                </div>
+              {:else}
+                <div style="display:flex;align-items:center;gap:6px">
+                  <b>{c!.name}</b>
+                  <button class="btn sm" style="padding:2px 7px;font-size:11px" title="Rename device" on:click={() => { renaming = true; draftName = c!.name === c!.ip ? '' : c!.name; }}>✎</button>
+                </div>
+              {/if}
+              <div class="m mono">{c!.mac}</div>
+            </div>
+          </div>
           <div class="kv"><span class="l">Connected Router</span><span class="r">{c!.routerName || '—'}</span></div>
-          <div class="kv"><span class="l">Connection</span><span class="r"><span class="bandchip {bandClass[c!.band]}">{bandName[c!.band]}</span>{c!.ssid ? ` · ${c!.ssid}` : ''}</span></div>
+          <div class="kv"><span class="l">Connection</span><span class="r"><span class="bandchip {bandClass[c!.band]}">{bandName[c!.band]}</span>{c!.ssid ? ` · ${c!.ssid}` : c!.port ? ` · ${c!.port}` : ''}</span></div>
           <div class="kv"><span class="l">IP address</span><span class="r">{c!.ip}</span></div>
           <div class="kv"><span class="l">Signal</span><span class="r">{c!.signalDbm != null ? `${c!.signalDbm} dBm ` : ''}<span class="sig">{#each bars(c!.signal) as on, bi}<i class:on style="height:{(bi + 1) * 3 + 2}px"></i>{/each}</span></span></div>
           {#if c!.txMbps != null || c!.rxMbps != null}
@@ -436,12 +479,17 @@
       <h2>Connected Devices</h2>
       {#if hasMultiRouter}
         <div class="rfilters">
-          <button class="chip fchip" class:on={routerFilter === 'all'} on:click={() => (routerFilter = 'all')}>All ({endClients.length})</button>
+          <button class="chip fchip" class:on={routerFilter === 'all'} on:click={() => (routerFilter = 'all')}>All ({visiblePool.length})</button>
           {#each usteerSnap.routers as r}
             <button class="chip fchip" class:on={routerFilter === r.id} on:click={() => (routerFilter = r.id)}>
-              {r.isLocal ? r.name : r.ip} ({endClients.filter((c) => c.routerId === r.id).length})
+              {r.isLocal ? r.name : r.ip} ({visiblePool.filter((c) => c.routerId === r.id).length})
             </button>
           {/each}
+          {#if offlineClients.length}
+            <button class="chip fchip" class:on={showOffline} on:click={() => (showOffline = !showOffline)}>
+              {showOffline ? 'Hide' : 'Show'} offline ({offlineClients.length})
+            </button>
+          {/if}
         </div>
       {/if}
       <input
@@ -473,8 +521,8 @@
               </td>
               <td class="mono">{c.ip}</td>
               <td>
-                <span class="bandchip {bandClass[c.band]}">{bandName[c.band]}</span>
-                {#if c.ssid}<div class="hint" style="margin-top:2px">{c.ssid}</div>{/if}
+                <span class="bandchip {bandClass[c.band]}">{c.online === false ? 'Offline' : bandName[c.band]}</span>
+                {#if c.ssid}<div class="hint" style="margin-top:2px">{c.ssid}</div>{:else if c.port}<div class="hint mono" style="margin-top:2px">{c.port}</div>{/if}
               </td>
               <td>
                 <span class="sig">{#each bars(c.signal) as on, bi}<i class:on style="height:{(bi + 1) * 3 + 2}px"></i>{/each}</span>

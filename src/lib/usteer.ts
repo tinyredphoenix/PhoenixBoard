@@ -322,20 +322,28 @@ export async function loadUsteerSnapshot(
   return { available: true, localIp, routers, byMac };
 }
 
-/** Merge uSteer node association + neighbor visibility onto normalized Client objects. */
+/** Merge uSteer node association + neighbor visibility + br-lan FDB ports onto Client objects. */
 export function enrichClientsWithUsteer(clients: Client[], snap: UsteerSnapshot): Client[] {
   const local = snap.routers.find((r) => r.isLocal);
   const localLabel = local ? `${local.name} (${local.ip})` : snap.localIp;
-  const routerIps = new Set(snap.routers.filter((r) => !r.isLocal).map((r) => r.ip));
+  const routerByIp = new Map(snap.routers.filter((r) => !r.isLocal).map((r) => [r.ip, r]));
+  const routerByWdsIf = new Map<string, RouterNode>();
+  for (const r of snap.routers) {
+    if (!r.isLocal && r.backhaul?.ifname) {
+      // Match both base AP iface and WDS AP/VLAN port prefixes (e.g. phy1-ap0.sta1)
+      routerByWdsIf.set(r.backhaul.ifname, r);
+    }
+  }
 
   const enriched = clients.map((c) => {
-    const isRouterNode = routerIps.has(c.ip);
+    const isRouterNode = routerByIp.has(c.ip);
     const u = snap.byMac[c.mac];
     if (u && u.routerId) {
       const band: Band = c.band !== '?' && c.band !== 'wired' ? c.band : u.band;
       const signalDbm = c.signalDbm ?? u.signalDbm;
       return {
         ...c,
+        online: true,
         band,
         signalDbm,
         signal: dbmToBars(signalDbm),
@@ -346,26 +354,46 @@ export function enrichClientsWithUsteer(clients: Client[], snap: UsteerSnapshot)
         isRouterNode
       };
     }
+
+    // If bridge port indicates a WDS peer interface (phy1-ap0.sta1), map to that AP node
+    // unless it is on a physical local LAN port (lan1..lan4).
+    let routerId = 'local';
+    let routerName = localLabel;
+    if (c.port && /\.sta\d+$/i.test(c.port)) {
+      const baseIf = c.port.replace(/\.sta\d+$/i, '');
+      const candidates = snap.routers.filter((r) => !r.isLocal && r.backhaul?.ifname === baseIf);
+      if (candidates.length === 1) {
+        routerId = candidates[0].id;
+        routerName = candidates[0].ip;
+      } else if (u?.heardBy?.length) {
+        // Pick the remote node that hears this device strongest
+        const remoteHeard = u.heardBy.find((h) => h.routerId !== 'local');
+        if (remoteHeard) {
+          routerId = remoteHeard.routerId;
+          routerName = remoteHeard.routerName;
+        }
+      }
+    }
+
     return {
       ...c,
-      routerId: 'local',
-      routerName: localLabel,
+      routerId,
+      routerName,
       heardBy: u?.heardBy ?? [],
       isRouterNode
     };
   });
 
-  // Update exact connected client counts per router from the enriched client list
-  // while falling back to nAssoc if clients haven't leased from local DHCP.
+  // Update exact online connected client counts per router.
   const counts = new Map<string, number>();
   for (const c of enriched) {
-    if (c.isRouterNode || !c.routerId) continue;
+    if (!c.online || c.isRouterNode || !c.routerId) continue;
     counts.set(c.routerId, (counts.get(c.routerId) ?? 0) + 1);
   }
   for (const r of snap.routers) {
     const wirelessSum = r.radios.reduce((s, x) => s + x.nAssoc, 0);
     const mapped = counts.get(r.id) ?? 0;
-    r.clientCount = r.isLocal ? Math.max(mapped, wirelessSum) : Math.max(mapped, wirelessSum);
+    r.clientCount = Math.max(mapped, wirelessSum);
   }
 
   return enriched;

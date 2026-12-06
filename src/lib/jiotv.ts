@@ -72,11 +72,22 @@ export async function loadJioTvStatus(): Promise<JioTvStatus> {
 
   let jioObj: 'phoenixboard.jiotv' | 'untangled.jiotv' | null = null;
   try {
-    const objs = await listObjects('*.jiotv');
-    if (objs?.['phoenixboard.jiotv']) jioObj = 'phoenixboard.jiotv';
-    else if (objs?.['untangled.jiotv']) jioObj = 'untangled.jiotv';
+    const [pb, ut] = await Promise.all([
+      listObjects('phoenixboard.*').catch((): Record<string, unknown> => ({})),
+      listObjects('untangled.*').catch((): Record<string, unknown> => ({}))
+    ]);
+    if (pb?.['phoenixboard.jiotv']) jioObj = 'phoenixboard.jiotv';
+    else if (ut?.['untangled.jiotv']) jioObj = 'untangled.jiotv';
   } catch {
     jioObj = null;
+  }
+
+  // Fallback: direct ubus probe in case wildcard list was cached/filtered
+  if (!jioObj) {
+    try {
+      const probe = await call<any>('phoenixboard.jiotv', 'status');
+      if (probe && typeof probe === 'object') jioObj = 'phoenixboard.jiotv';
+    } catch { /* helper not present */ }
   }
 
   if (!jioObj) {

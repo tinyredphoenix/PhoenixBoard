@@ -31,7 +31,12 @@
     if (sampling) return;
     sampling = true;
     try {
-      if (!wanDev) wanDev = (await getWan()).device || '';
+      if (!wanDev) {
+        const w = await getWan();
+        // When PPPoE runs with MediaTek PPE hardware offloading, pppoe-wan counters
+        // miss offloaded traffic while the underlying physical device (`wan`) sees it.
+        wanDev = (w.device === 'pppoe-wan' && w.rawDevice ? w.rawDevice : w.device) || '';
+      }
       const devs = await getDevices();
       const now = performance.now();
       const dt = prevTs ? (now - prevTs) / 1000 : 0;

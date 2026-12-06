@@ -77,7 +77,7 @@ export async function loadDevices(): Promise<DeviceRow[]> {
   const byMac = new Map<string, DeviceRow>();
   for (const c of clients) {
     byMac.set(c.mac, {
-      mac: c.mac, name: c.name, ip: c.ip, online: true,
+      mac: c.mac, name: c.name, ip: c.ip, online: c.online !== false,
       band: c.band, signal: c.signal, signalDbm: c.signalDbm ?? null,
       txMbps: c.txMbps ?? null, rxMbps: c.rxMbps ?? null,
       routerName: c.routerName || '',

@@ -1,6 +1,6 @@
 // Network data layer: fetch from ubus/luci-rpc and normalize into UI shapes.
 // Field shapes follow OpenWRT 23.05 / 24.10; adjust if your build differs.
-import { call, listObjects } from './ubus';
+import { call, listObjects, uciGet } from './ubus';
 
 export type DeviceKind =
   | 'd-phone' | 'd-laptop' | 'd-desktop' | 'd-tv' | 'd-game'
@@ -11,7 +11,7 @@ export interface BoardInfo { model: string; hostname: string; firmware: string; 
 // cpuUsedPct is null until two /proc/stat samples exist (or if it can't be read).
 export interface SysInfo { uptimeSec: number; cpuUsedPct: number | null; memUsedPct: number; }
 export interface WanStatus {
-  up: boolean; proto: string; device: string;
+  up: boolean; proto: string; device: string; rawDevice: string;
   ipv4: string | null; gateway: string | null; dns: string[]; uptimeSec: number;
 }
 export interface HeardBy {
@@ -25,6 +25,8 @@ export interface HeardBy {
 export interface Client {
   id: string; name: string; mac: string; ip: string;
   kind: DeviceKind; band: Band; signal: number;
+  online?: boolean;
+  port?: string;
   signalDbm?: number | null;
   txMbps?: number | null;
   rxMbps?: number | null;
@@ -138,11 +140,12 @@ export async function getWan(): Promise<WanStatus> {
     list.find((i) => i.interface === 'wan') ||
     list.find((i) => Array.isArray(i.route) && i.route.some((r: any) => r.target === '0.0.0.0' || r.target === '::')) ||
     list.find((i) => i.interface !== 'loopback' && i.up);
-  if (!w) return { up: false, proto: '?', device: '', ipv4: null, gateway: null, dns: [], uptimeSec: 0 };
+  if (!w) return { up: false, proto: '?', device: '', rawDevice: '', ipv4: null, gateway: null, dns: [], uptimeSec: 0 };
   return {
     up: !!w.up,
     proto: w.proto || '?',
     device: w.l3_device || w.device || '',
+    rawDevice: w.device || w.l3_device || '',
     ipv4: w['ipv4-address']?.[0]?.address ?? null,
     gateway: (w.route ?? []).find((r: any) => r.target === '0.0.0.0')?.nexthop ?? null,
     dns: w['dns-server'] ?? [],
@@ -378,17 +381,92 @@ async function getWirelessAssoc(): Promise<{
 }
 
 const MAC_RE = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i;
+const IPV4_RE = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/;
+
+function ipToInt(ip: string): number | null {
+  const m = ip.match(IPV4_RE);
+  if (!m) return null;
+  return (((+m[1] << 24) | (+m[2] << 16) | (+m[3] << 8) | +m[4]) >>> 0);
+}
+
+function inSubnet(ip: string, netIp: string, maskBits: number): boolean {
+  const a = ipToInt(ip);
+  const b = ipToInt(netIp);
+  if (a == null || b == null) return false;
+  const mask = maskBits === 0 ? 0 : (~0 << (32 - maskBits)) >>> 0;
+  return (a & mask) === (b & mask);
+}
+
+function cleanHostname(name: string): string {
+  return name.trim().replace(/\.lan$/i, '');
+}
+
+async function getLanBridgeState(): Promise<{
+  lanIp: string;
+  lanMask: number;
+  fdbPortByMac: Record<string, string>;
+  activeNeighMacs: Set<string>;
+  neighIpByMac: Record<string, string>;
+  staticNamesByMac: Record<string, string>;
+}> {
+  let lanIp = '192.168.1.1';
+  let lanMask = 24;
+  const fdbPortByMac: Record<string, string> = {};
+  const activeNeighMacs = new Set<string>();
+  const neighIpByMac: Record<string, string> = {};
+  const staticNamesByMac: Record<string, string> = {};
+
+  await Promise.all([
+    call<any>('network.interface.lan', 'status')
+      .then((st) => {
+        const a = st?.['ipv4-address']?.[0];
+        if (typeof a?.address === 'string' && a.address) lanIp = a.address;
+        if (typeof a?.mask === 'number') lanMask = a.mask;
+      })
+      .catch(() => {}),
+    call<any>('phoenixboard.lan', 'status')
+      .then((r) => {
+        for (const f of r?.fdb ?? []) {
+          if (f?.mac && f?.port) fdbPortByMac[String(f.mac).toUpperCase()] = String(f.port);
+        }
+        for (const n of r?.neigh ?? []) {
+          if (!n?.mac) continue;
+          const m = String(n.mac).toUpperCase();
+          if (n.ip) neighIpByMac[m] = String(n.ip);
+          const state = String(n.state ?? '').toUpperCase();
+          if (state === 'REACHABLE' || state === 'DELAY' || state === 'PROBE') activeNeighMacs.add(m);
+        }
+      })
+      .catch(() => {}),
+    uciGet('dhcp')
+      .then((r: any) => {
+        for (const s of Object.values<any>(r?.values ?? r ?? {})) {
+          if (s?.['.type'] !== 'host' || !s?.mac || !s?.name) continue;
+          const macs = Array.isArray(s.mac) ? s.mac : [s.mac];
+          for (const raw of macs) {
+            const m = String(raw).toUpperCase();
+            if (MAC_RE.test(m)) staticNamesByMac[m] = String(s.name);
+          }
+        }
+      })
+      .catch(() => {})
+  ]);
+
+  return { lanIp, lanMask, fdbPortByMac, activeNeighMacs, neighIpByMac, staticNamesByMac };
+}
 
 export async function getClients(): Promise<Client[]> {
-  const [hints, leases, wifi] = await Promise.all([
+  const [hints, leases, wifi, lan] = await Promise.all([
     call<any>('luci-rpc', 'getHostHints').catch(() => ({})),
     call<any>('luci-rpc', 'getDHCPLeases').catch(() => ({ dhcp_leases: [] })),
     getWirelessAssoc().catch(
       () => ({ map: {} as Record<string, AssocEntry>, ok: false })
-    )
+    ),
+    getLanBridgeState()
   ]);
   const assoc = wifi.map;
   const wifiOk = wifi.ok;
+  const hasFdb = Object.keys(lan.fdbPortByMac).length > 0;
 
   const byMac = new Map<string, Client>();
   const put = (mac: string, patch: Partial<Client>) => {
@@ -406,24 +484,62 @@ export async function getClients(): Promise<Client[]> {
   };
 
   for (const [mac, h] of Object.entries<any>(hints ?? {})) {
-    put(mac, { name: h?.name || h?.host || '', ip: h?.ipv4 || h?.ipaddrs?.[0] || '' });
+    const ip = String(h?.ipv4 || h?.ipaddrs?.[0] || '');
+    if (ip && !inSubnet(ip, lan.lanIp, lan.lanMask)) continue;
+    put(mac, { name: cleanHostname(String(h?.name || h?.host || '')), ip });
   }
   for (const l of leases?.dhcp_leases ?? []) {
-    if (l?.macaddr) put(l.macaddr, { name: l.hostname && l.hostname !== '*' ? l.hostname : '', ip: l.ipaddr || '' });
+    if (!l?.macaddr) continue;
+    const ip = String(l.ipaddr || '');
+    if (ip && !inSubnet(ip, lan.lanIp, lan.lanMask)) continue;
+    put(l.macaddr, {
+      name: l.hostname && l.hostname !== '*' ? cleanHostname(String(l.hostname)) : '',
+      ip
+    });
+  }
+  for (const [mac, ip] of Object.entries(lan.neighIpByMac)) {
+    if (inSubnet(ip, lan.lanIp, lan.lanMask)) put(mac, { ip });
+  }
+  for (const [mac, name] of Object.entries(lan.staticNamesByMac)) {
+    const cur = byMac.get(mac);
+    if (cur) cur.name = name;
   }
 
   const out: Client[] = [];
   for (const c of byMac.values()) {
+    // Skip router's own LAN IP
+    if (c.ip === lan.lanIp) continue;
     const a = assoc[c.mac];
+    const port = lan.fdbPortByMac[c.mac];
+    const hasCustomName = !!c.name && c.name !== c.ip && c.name !== c.mac;
     const name = c.name || c.ip || c.mac;
-    // A device is wireless if it's in an assoclist. Otherwise it's wired —
-    // but only claim "wired" when the wireless subsystem actually answered;
-    // if it didn't, we genuinely don't know, so report Unknown.
-    const band: Band = a ? a.band : wifiOk ? 'wired' : '?';
-    const signal = a ? a.signal : band === 'wired' ? 4 : 0;
+
+    let online = false;
+    let band: Band = '?';
+    let signal = 0;
+
+    if (a) {
+      online = true;
+      band = a.band;
+      signal = a.signal;
+    } else if (hasFdb) {
+      if (port || lan.activeNeighMacs.has(c.mac)) {
+        online = true;
+        // Physical LAN port vs WDS peer port (WDS clients may still be refined by uSteer)
+        band = 'wired';
+        signal = 4;
+      }
+    } else if (wifiOk) {
+      online = true;
+      band = 'wired';
+      signal = 4;
+    }
+
     out.push({
       ...c,
       name,
+      online,
+      port,
       kind: guessKind(name),
       band,
       signal,
@@ -434,8 +550,17 @@ export async function getClients(): Promise<Client[]> {
       txBytes: a?.txBytes ?? null,
       connectedSec: a?.connectedSec ?? null
     });
+    void hasCustomName;
   }
-  return out.filter((c) => c.ip).sort((a, b) => a.name.localeCompare(b.name));
+
+  // Sort named devices first, then unnamed IPs numerically/alphabetically
+  return out
+    .filter((c) => c.ip)
+    .sort((a, b) => {
+      const aNamed = a.name !== a.ip && a.name !== a.mac ? 0 : 1;
+      const bNamed = b.name !== b.ip && b.name !== b.mac ? 0 : 1;
+      return aNamed - bNamed || a.name.localeCompare(b.name, undefined, { numeric: true });
+    });
 }
 
 export function formatUptime(sec: number): string {

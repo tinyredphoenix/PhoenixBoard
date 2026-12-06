@@ -55,7 +55,7 @@
 
 <div class="page-head">
   <div>
-    <div class="breadcrumb">Advanced Settings</div>
+    <div class="breadcrumb">General</div>
     <h1>uSteer Roaming</h1>
     <p>Multi-AP Wi-Fi steering, neighbor visibility, WDS backhaul metrics, and roaming thresholds across your OpenWrt routers.</p>
   </div>
@@ -69,7 +69,7 @@
     <div class="caution"><Icon name="i-wifi" size={20} /><span><span class="mono">usteer</span> is not running on this router. Install <span class="mono">usteer</span> and ensure the service is started to view multi-AP roaming nodes.</span></div>
   </div></div>
 {:else}
-  <div class="cardgrid" style="margin-bottom:18px">
+  <div class="cardgrid ugrid" style="margin-bottom:18px">
     {#each snap.routers as r}
       <div class="gcard">
         <div class="gc-top">
@@ -92,12 +92,12 @@
         {/if}
 
         {#each r.radios as rad}
-          <div class="kv" style="padding:6px 0">
-            <span class="l">
-              <span class="bandchip {bandClass[rad.band]}">{bandName[rad.band]}</span>
-              <span class="mono" style="margin-left:6px">{rad.ssid || rad.ifname}</span>
+          <div class="kv" style="padding:6px 0;align-items:center">
+            <span class="l" style="display:flex;align-items:center;gap:6px;min-width:0">
+              <span class="bandchip {bandClass[rad.band]}" style="white-space:nowrap">{bandName[rad.band]}</span>
+              <span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{rad.ssid || rad.ifname}</span>
             </span>
-            <span class="r">ch {rad.channel || '—'} · {rad.nAssoc} sta · load {rad.load}% · {rad.noise} dBm</span>
+            <span class="r" style="white-space:nowrap">ch {rad.channel || '—'} · {rad.nAssoc} sta · {rad.load}% · {rad.noise} dBm</span>
           </div>
         {/each}
         {#if !r.radios.length}
@@ -160,6 +160,7 @@
 {/if}
 
 <style>
+  .ugrid { grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); }
   input[type=number] {
     background: var(--panel);
     border: 1px solid var(--line);

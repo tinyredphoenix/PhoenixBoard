@@ -1,29 +1,15 @@
 {
-  "phoenixboard-jiotv": {
-    "description": "PhoenixBoard JioTV management RPC access",
+  "phoenixboard-extras": {
+    "description": "PhoenixBoard JioTV, uSteer, LAN bridge, and adblock-fast RPC access",
     "read": {
       "ubus": {
         "phoenixboard.jiotv": [
           "status",
           "check_update"
-        ]
-      }
-    },
-    "write": {
-      "ubus": {
-        "phoenixboard.jiotv": [
-          "send_otp",
-          "verify_otp",
-          "apply_update",
-          "restart"
-        ]
-      }
-    }
-  },
-  "phoenixboard-usteer": {
-    "description": "PhoenixBoard uSteer multi-AP monitoring and roaming config",
-    "read": {
-      "ubus": {
+        ],
+        "phoenixboard.lan": [
+          "status"
+        ],
         "usteer": [
           "local_info",
           "remote_info",
@@ -36,9 +22,23 @@
     },
     "write": {
       "ubus": {
+        "phoenixboard.jiotv": [
+          "send_otp",
+          "verify_otp",
+          "apply_update",
+          "restart"
+        ],
         "usteer": [
           "set_config",
           "update_config"
+        ]
+      },
+      "file": {
+        "/etc/init.d/adblock-fast restart": [
+          "exec"
+        ],
+        "/etc/init.d/adblock-fast reload": [
+          "exec"
         ]
       }
     }

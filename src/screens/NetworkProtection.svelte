@@ -25,9 +25,10 @@
     catch { f.enabled = prev; features = features; toast('Could not change setting'); }
     finally { busy = false; }
   }
+  $: visible = features.some((f) => f.installed) ? features.filter((f) => f.installed) : features;
 </script>
 
-<div class="page-head"><div><div class="breadcrumb">General</div><h1>Network Protection</h1><p>Simple safety switches for everyone on your network.</p></div></div>
+<div class="page-head"><div><div class="breadcrumb">General</div><h1>Network Protection</h1><p>DNS ad &amp; tracker blocking active on your router.</p></div></div>
 
 {#if loading}
   <div class="panel"><div class="panel-b" style="color:var(--muted);text-align:center;padding:44px">Reading configuration…</div></div>
@@ -35,7 +36,7 @@
   <div class="panel"><div class="panel-b" style="text-align:center;padding:40px"><p style="color:var(--crit);margin:0 0 14px">{error}</p><button class="btn primary" on:click={load}>Retry</button></div></div>
 {:else}
   <div class="cardgrid">
-    {#each features as f}
+    {#each visible as f}
       <div class="gcard" class:off={!f.enabled || !f.installed}>
         <div class="gc-top"><b>{f.label}</b>
           {#if f.link}

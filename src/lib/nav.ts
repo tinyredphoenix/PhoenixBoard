@@ -9,6 +9,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
+// Streamlined to the services actually installed and active on this router.
 export const nav: NavGroup[] = [
   {
     label: 'General',
@@ -16,31 +17,21 @@ export const nav: NavGroup[] = [
       { id: 'map', label: 'Network Map', icon: 'i-map' },
       { id: 'devices', label: 'Devices', icon: 'i-clients' },
       { id: 'jiotv', label: 'JioTV', icon: 'd-tv' },
-      { id: 'guest', label: 'Guest Network', icon: 'i-guest' },
+      { id: 'usteer', label: 'uSteer Roaming', icon: 'd-router' },
       { id: 'traffic', label: 'Traffic Monitor', icon: 'i-qos' },
       { id: 'usage', label: 'Usage History', icon: 'i-qos' },
       { id: 'parental', label: 'Parental Controls', icon: 'i-kids' },
-      { id: 'extend', label: 'Extend Wi-Fi', icon: 'i-ext' },
       { id: 'aiprotect', label: 'Network Protection', icon: 'i-shield' }
     ]
   },
   {
-    label: 'Advanced Settings',
+    label: 'Router Setup',
     items: [
       { id: 'wireless', label: 'Wireless', icon: 'i-wifi' },
-      { id: 'usteer', label: 'uSteer Roaming', icon: 'd-router' },
       { id: 'wan', label: 'Internet (WAN)', icon: 'i-wan' },
-      { id: 'ddns', label: 'Dynamic DNS', icon: 'i-wan' },
-      { id: 'qos', label: 'QoS (Smart Queue)', icon: 'i-qos' },
-      { id: 'dualwan', label: 'Dual WAN', icon: 'i-wan' },
-      { id: 'upnp', label: 'UPnP', icon: 'i-port' },
-      { id: 'portfwd', label: 'Port Forwarding', icon: 'i-port' },
-      { id: 'vpn', label: 'VPN', icon: 'i-vpn' },
-      { id: 'tailscale', label: 'Tailscale', icon: 'i-vpn' },
       { id: 'lan', label: 'LAN', icon: 'i-lan' },
-      { id: 'ipv6', label: 'IPv6', icon: 'i-ipv6' },
+      { id: 'portfwd', label: 'Port Forwarding', icon: 'i-port' },
       { id: 'firewall', label: 'Firewall', icon: 'i-fire' },
-      { id: 'dmz', label: 'DMZ', icon: 'i-port' },
       { id: 'admin', label: 'Administration', icon: 'i-admin' },
       { id: 'log', label: 'System Log', icon: 'i-log' }
     ]
@@ -48,8 +39,6 @@ export const nav: NavGroup[] = [
   {
     label: 'System',
     items: [
-      { id: 'doctor', label: 'Network Doctor', icon: 'i-shield' },
-      { id: 'usb', label: 'USB Storage', icon: 'i-pkg' },
       { id: 'firmware', label: 'Firmware', icon: 'i-power' },
       { id: 'software', label: 'Software', icon: 'i-pkg' }
     ]

@@ -162,8 +162,8 @@ function assoclist(ifname: string) {
 
 export function mockListObjects(pattern: string): Record<string, unknown> {
   if (pattern === 'usteer') return { usteer: {} };
-  if (pattern === '*.jiotv' || pattern === 'phoenixboard.jiotv' || pattern === 'untangled.jiotv') {
-    return { 'phoenixboard.jiotv': {} };
+  if (pattern === 'phoenixboard.*' || pattern === 'phoenixboard.jiotv' || pattern === 'untangled.jiotv') {
+    return { 'phoenixboard.jiotv': {}, 'phoenixboard.lan': {} };
   }
   return {};
 }
@@ -191,6 +191,17 @@ export function mockCall(object: string, method: string, params: Record<string, 
       return interfaceDump();
     case 'network.interface.lan.status':
       return { up: true, 'ipv4-address': [{ address: '192.168.1.1', mask: 24 }] };
+    case 'phoenixboard.lan.status':
+      return {
+        bridge: 'br-lan',
+        ports: { '1': 'lan1', '5': 'phy0-ap0', '6': 'phy1-ap0' },
+        fdb: DEVICES.map((d) => ({
+          mac: d.mac,
+          port: d.band === 'wired' ? 'lan1' : d.band === '5' ? 'phy1-ap0' : 'phy0-ap0',
+          age: '0.10'
+        })),
+        neigh: DEVICES.map((d) => ({ ip: d.ip, mac: d.mac, state: 'REACHABLE' }))
+      };
     case 'usteer.local_info':
       return {
         'hostapd.phy0-ap0': { bssid: '28:A9:15:2E:E3:1B', ssid: 'Red Phoenix', freq: 2462, n_assoc: 4, noise: -92, load: 7, roam_events: { source: 0, target: 0 } },

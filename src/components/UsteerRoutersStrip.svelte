@@ -8,7 +8,7 @@
 </script>
 
 {#if routers.length > 1}
-  <div class="cardgrid" style="margin-bottom:18px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+  <div class="cardgrid" style="margin-bottom:18px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">
     {#each routers as r}
       <button type="button" class="gcard router-card" class:active={routerFilter === r.id} on:click={() => onSelect(r)}>
         <div class="gc-top">
